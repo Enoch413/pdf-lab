@@ -721,6 +721,16 @@
                 <option value="">전체 난이도</option>
               </select>
             </label>
+            <label class="field">
+              <span id="roundSelectionLabel">출제 차수</span>
+              <select class="select" id="roundSelect" aria-labelledby="roundSelectionLabel" aria-describedby="roundSelectionHint">
+                <option value="">전체 (1·2·3차)</option>
+                <option value="1">1차</option>
+                <option value="2">2차</option>
+                <option value="3">3차</option>
+              </select>
+              <small id="roundSelectionHint">같은 JSON·유형·난이도 안의 문항 순서로 1·2·3차를 구분합니다. 해당 차수가 없는 문항은 제외합니다.</small>
+            </label>
             <p class="hint" id="selectionSummary" aria-live="polite">저장할 문항을 불러오세요.</p>
             <label class="field">
               <span>문항 정렬</span>
@@ -744,7 +754,7 @@
               <button class="action-button wide-action" id="batchZipButton" type="button" disabled>선택 조건 ZIP 저장</button>
             </div>
             <p class="batch-status" id="batchZipStatus" aria-live="polite"></p>
-            <p class="hint">PDF는 선택한 유형·난이도의 모든 문항을 저장합니다. ZIP은 같은 조건으로 난이도별 1~3차 시험지와 답지를 만들며, 빈 시험지는 제외합니다. 화면 미리보기만 앞 36문항으로 제한됩니다.</p>
+            <p class="hint">선택한 유형·난이도·차수가 미리보기와 PDF·ZIP에 함께 적용됩니다. 전체는 불러온 모든 문항을 표시하며, ZIP은 선택한 차수의 난이도별 시험지와 답지를 만듭니다. 빈 시험지는 제외하고, 화면 미리보기만 앞 36문항으로 제한됩니다.</p>
           </div>
         </aside>
 
@@ -891,6 +901,7 @@
       clearTypesButton: document.getElementById("clearTypesButton"),
       selectionSummary: document.getElementById("selectionSummary"),
       difficultySelect: document.getElementById("difficultySelect"),
+      roundSelect: document.getElementById("roundSelect"),
       sortModeSelect: document.getElementById("sortModeSelect"),
       includeAnswerInput: document.getElementById("includeAnswerInput"),
       fastZipInput: document.getElementById("fastZipInput"),
@@ -1320,6 +1331,16 @@
       return normalizeSortMode(elements.sortModeSelect?.value || state.sortMode);
     }
 
+    function getSelectedRound() {
+      const round = Number(elements.roundSelect?.value || 0);
+      return BATCH_ROUNDS.includes(round) ? round : 0;
+    }
+
+    function getRoundSelectionLabel() {
+      const round = getSelectedRound();
+      return round ? `${round}차` : "전체 (1·2·3차)";
+    }
+
     function getSortModeLabel(value = getSelectedSortMode()) {
       return normalizeSortMode(value) === SORT_MODE_TYPE ? "유형별" : "지문별";
     }
@@ -1363,6 +1384,7 @@
         '<option value="">전체 난이도</option>',
         ...difficulties.map((difficulty) => `<option value="${escapeHtml(difficulty)}">${escapeHtml(getDifficultyLabel(difficulty))}</option>`)
       ].join("");
+      if (elements.roundSelect) elements.roundSelect.value = "";
     }
 
     function getSelectedTypeKeys() {
@@ -1379,10 +1401,10 @@
       const totalTypes = elements.typeFilterOptions.querySelectorAll("input").length;
       const typeLabel = types.length === totalTypes ? "전체 유형"
         : (types.length ? (types.length <= 3 ? types.map(getTypeLabel).join("·") : `${types.length}개 유형`) : "유형 미선택");
-      return `${typeLabel} · ${elements.difficultySelect.value ? getDifficultyLabel(elements.difficultySelect.value) : "전체 난이도"}`;
+      return `${typeLabel} · ${elements.difficultySelect.value ? getDifficultyLabel(elements.difficultySelect.value) : "전체 난이도"} · ${getRoundSelectionLabel()}`;
     }
 
-    function getFilteredQuestions() {
+    function getFilteredQuestions(options = {}) {
       const types = getSelectedTypeKeys();
       const difficulty = elements.difficultySelect.value;
       const filtered = state.questions.filter((question) => {
@@ -1394,6 +1416,13 @@
         }
         return true;
       });
+      const round = getSelectedRound();
+      if (!options.ignoreRound && round) {
+        // Index the full matching groups so selecting round 2 never renumbers it as round 1.
+        const index = buildBatchQuestionIndex(filtered);
+        const selected = new Set(Array.from(index.byDifficulty.keys()).flatMap(key => getQuestionsForBatchExam(key, round, getSelectedSortMode(), index)));
+        return sortQuestions(filtered.filter(question => selected.has(question)));
+      }
       return sortQuestions(filtered);
     }
 
@@ -1623,7 +1652,7 @@
       const renderVersion = ++state.renderVersion;
       elements.examRoot.innerHTML = renderExamDocumentHtml(previewQuestions, {
         title,
-        subtitle,
+        subtitle: `${subtitle} · ${getRoundSelectionLabel()}`,
         includeAnswers: elements.includeAnswerInput.checked,
         totalQuestionCount: questions.length
       });
@@ -1808,7 +1837,7 @@
       elements.batchZipButton.disabled = isBusy || !state.filtered.length;
       elements.printButton.disabled = isBusy || !state.filtered.length;
       [elements.jsonFileInput, elements.examTitleInput, elements.examSubtitleInput,
-        elements.difficultySelect, elements.sortModeSelect, elements.includeAnswerInput,
+        elements.difficultySelect, elements.roundSelect, elements.sortModeSelect, elements.includeAnswerInput,
         elements.fastZipInput, elements.resetButton,
         elements.selectAllTypesButton, elements.clearTypesButton,
         ...elements.typeFilterOptions.querySelectorAll("input")].forEach((input) => { input.disabled = isBusy; });
@@ -1845,7 +1874,7 @@
         .slice(0, 120) || "solbook";
     }
 
-    function getQuestionsForBatchExam(difficultyKey, round, sortMode = getSelectedSortMode(), index = buildBatchQuestionIndex(getFilteredQuestions())) {
+    function getQuestionsForBatchExam(difficultyKey, round, sortMode = getSelectedSortMode(), index = buildBatchQuestionIndex(getFilteredQuestions({ ignoreRound: true }))) {
       const sources = index.sources;
       const selected = [];
       const availableTypes = new Set();
@@ -1876,12 +1905,12 @@
     function buildBatchExamPlans(sortMode = getSelectedSortMode()) {
       const title = elements.examTitleInput.value.trim() || "통합 문제지";
       const sortLabel = getSortModeLabel(sortMode);
-      const index = buildBatchQuestionIndex(getFilteredQuestions());
+      const index = buildBatchQuestionIndex(getFilteredQuestions({ ignoreRound: true }));
       const extraDifficulties = Array.from(index.byDifficulty.keys())
         .filter((key) => !BATCH_DIFFICULTY_GROUPS.some((group) => group.key === key))
         .map((key) => ({ key, label: getDifficultyLabel(key) }));
       return [...BATCH_DIFFICULTY_GROUPS, ...extraDifficulties].filter((group) => index.byDifficulty.has(group.key)).flatMap((difficulty) => (
-        BATCH_ROUNDS.map((round) => {
+        BATCH_ROUNDS.filter(round => !getSelectedRound() || round === getSelectedRound()).map((round) => {
           const subtitle = `난이도 - ${difficulty.label} ${round}차 · ${sortLabel} 정렬`;
           const questions = getQuestionsForBatchExam(difficulty.key, round, sortMode, index);
           return {
@@ -3113,7 +3142,7 @@
       }
     }
 
-    [elements.typeFilterOptions, elements.difficultySelect, elements.sortModeSelect, elements.includeAnswerInput]
+    [elements.typeFilterOptions, elements.difficultySelect, elements.roundSelect, elements.sortModeSelect, elements.includeAnswerInput]
       .forEach((element) => element.addEventListener("change", scheduleRenderExam));
     elements.selectAllTypesButton.addEventListener("click", () => selectAllTypes(true));
     elements.clearTypesButton.addEventListener("click", () => selectAllTypes(false));
@@ -3127,6 +3156,7 @@
     });
     elements.resetButton.addEventListener("click", () => {
       elements.difficultySelect.value = "";
+      elements.roundSelect.value = "";
       elements.sortModeSelect.value = SORT_MODE_SOURCE;
       selectAllTypes(true);
     });
