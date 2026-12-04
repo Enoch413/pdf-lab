@@ -14,7 +14,10 @@ const c=vm.createContext({console, Blob, atob, btoa, setTimeout, window:{jspdf:{
 vm.runInContext(source.slice(source.indexOf('    const CHOICE_MARKERS ='),source.indexOf('    const state =')),c);
 vm.runInContext(source.slice(source.indexOf('    const DIRECT_PDF_FONT ='),source.indexOf('    function arrayBufferToBase64(')),c);
 vm.runInContext([...source.matchAll(/^    (?:async )?function \w+\([^]*?^    }\r?$/gm)].map(m=>m[0]).join('\n'),c);
-for(const file of ['assets/fonts/NotoSansKR-Print.base64.js','assets/code-english-institute-header-logo.base64.js'])vm.runInContext(fs.readFileSync(path.join(maker,file),'utf8'),c);
+for(const file of ['assets/fonts/NotoSansKR-Print.base64.js','assets/dr-english-lab-logo.base64.js'])vm.runInContext(fs.readFileSync(path.join(maker,file),'utf8'),c);
+const logo = fs.readFileSync(path.join(maker,'assets/dr-english-lab-logo.png'));
+assert.deepEqual(Buffer.from(c.window.PDFLAB_DIRECT_HEADER_LOGO_DATA_URL.replace(/^data:image\/png;base64,/,''),'base64'), logo,
+  'offline PDFs and the preview must use the same logo bytes');
 const cases=[
  ['밑줄어법','We [[u:① learn]] together and [[u:② grow]] steadily.'],
  ['어휘박스','Choose [[box:A:work|play]] and [[box:B:learn|teach]].'],

@@ -19,6 +19,10 @@ const sources=['A.json','B.json'].map(name=>({name,rows:['topic','title'].flatMa
   await page.goto(origin+'/'+maker);
   await page.locator('#jsonFileInput').setInputFiles(sources.map(s=>({name:s.name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s.rows))})));
   await page.waitForFunction(()=>state.filtered.length===36);
+  const previewLogo = page.getByRole('img',{name:'디알 영어 연구소',exact:true});
+  await previewLogo.waitFor({state:'visible'});
+  assert.match(await previewLogo.getAttribute('src'),/dr-english-lab-logo\.png$/);
+  assert(await previewLogo.evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
   const before=await page.evaluate(()=>JSON.stringify(state.questions));
   assert.equal(await page.getByLabel('출제 차수',{exact:true}).inputValue(),'');
   await page.locator('#includeAnswerInput').check();
@@ -41,6 +45,19 @@ const sources=['A.json','B.json'].map(name=>({name,rows:['topic','title'].flatMa
   await page.locator('#roundSelect').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,'desktop.png')});
   await page.locator('#clearTypesButton').click();await page.locator('#typeFilterOptions input[value="topic"]').check();await page.locator('#difficultySelect').selectOption('hard');
   await page.waitForFunction(()=>state.filtered.length===2&&state.filtered.every(q=>q.type==='topic'&&q.difficultyKey==='hard'&&q.body.includes('ROUND_2_ONLY')));
+  // The image-based ZIP uses the same PNG through a separately rendered header.
+  await page.locator('#fastZipInput').uncheck();
+  page.once('dialog',dialog=>dialog.accept());
+  const imageZipPending=page.waitForEvent('download');
+  await page.locator('#batchZipButton').click();
+  const imageZipDownload=await imageZipPending;
+  await imageZipDownload.saveAs(path.join(out,'round-2-image.zip'));
+  await page.waitForFunction(()=>!state.isBatchBusy);
+  const imageZip=await JSZip.loadAsync(fs.readFileSync(path.join(out,'round-2-image.zip')));
+  const imageNames=Object.keys(imageZip.files);
+  assert.equal(imageNames.length,1);
+  fs.writeFileSync(path.join(out,'round-2-image.pdf'),await imageZip.file(imageNames[0]).async('nodebuffer'));
+  await page.pdf({path:path.join(out,'round-2-browser-print.pdf'),preferCSSPageSize:true});
   await page.setViewportSize({width:390,height:844});await page.locator('#roundSelect').scrollIntoViewIfNeeded();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await page.screenshot({path:path.join(out,'mobile.png')});
   await page.locator('#resetButton').click();await page.waitForFunction(()=>state.filtered.length===36);assert.equal(await page.locator('#roundSelect').inputValue(),'');

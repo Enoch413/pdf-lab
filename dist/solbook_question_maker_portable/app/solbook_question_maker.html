@@ -374,9 +374,11 @@
 
     .exam-logo {
       display: block;
-      width: 66px;
-      height: 50px;
-      object-fit: contain;
+      flex-shrink: 0;
+      width: 96px;
+      height: 96px;
+      /* Account for the transparent padding in the supplied square PNG. */
+      margin: -23px -16px -23px 0;
     }
 
     .question-grid {
@@ -613,11 +615,6 @@
         padding-bottom: 12px;
       }
 
-      .exam-logo {
-        width: 66px;
-        height: 50px;
-      }
-
       .question-card {
         border-color: #cdd6d3;
       }
@@ -663,7 +660,7 @@
         margin: 11mm 11mm 16mm;
 
         @bottom-left {
-          content: "수록된 모든 문제는 코드 영어 연구소 저작물입니다. 무단 배포·판매를 금지합니다.";
+          content: "수록된 모든 문제는 디알 영어 연구소 저작물입니다. 무단 배포·판매를 금지합니다.";
           color: #000000;
           font-size: 7.5pt;
           font-weight: 600;
@@ -771,7 +768,7 @@
   <script>
     const CHOICE_MARKERS = ["①", "②", "③", "④", "⑤", "⑥", "⑦"];
     const ORDER_CHOICE_SEPARATOR = "\u00A0\u2011\u00A0";
-    const COPYRIGHT_WARNING = "수록된 모든 문제는 코드 영어 연구소 저작물입니다. 무단 배포·판매를 금지합니다.";
+    const COPYRIGHT_WARNING = "수록된 모든 문제는 디알 영어 연구소 저작물입니다. 무단 배포·판매를 금지합니다.";
     const DIRECT_SAFE_OPEN_BRACKET = "__PDFLAB_OPEN_BRACKET__";
     const DIRECT_SAFE_CLOSE_BRACKET = "__PDFLAB_CLOSE_BRACKET__";
     const SLOT_MARKERS = ["①", "②", "③", "④", "⑤"];
@@ -1614,7 +1611,7 @@
             <h1>${escapeHtml(title)}</h1>
             <p>${escapeHtml(subtitle)}</p>
           </div>
-          <img class="exam-logo" src="./assets/code-english-institute-header-logo.png" alt="CODE 영어연구소">
+          <img class="exam-logo" src="${HEADER_LOGO.url}" alt="디알 영어 연구소">
         </header>
         ${isPreviewLimited ? `<p class="preview-limit-note">빠른 미리보기: ${questions.length}/${totalQuestionCount}문항 표시 · PDF와 ZIP에는 전체 ${totalQuestionCount}문항 저장</p>` : ""}
         <section class="question-grid">
@@ -1986,7 +1983,7 @@
               <h1>${escapeHtml(options.title || "통합 문제지")}</h1>
               <p>${escapeHtml(options.subtitle || "")}</p>
             </div>
-            <img class="exam-logo" src="./assets/code-english-institute-header-logo.png" alt="CODE 영어연구소">
+            <img class="exam-logo" src="${HEADER_LOGO.url}" alt="디알 영어 연구소">
           </header>
         `);
       }
@@ -2099,9 +2096,9 @@
       files: { normal: "NotoSansKR-Print-Regular.ttf", bold: "NotoSansKR-Print-ExtraBold.ttf" },
       family: "NotoSansKR"
     };
-    const DIRECT_HEADER_LOGO = {
-      url: "./assets/code-english-institute-header-logo.png",
-      base64ScriptUrl: "./assets/code-english-institute-header-logo.base64.js"
+    const HEADER_LOGO = {
+      url: "./assets/dr-english-lab-logo.png",
+      base64ScriptUrl: "./assets/dr-english-lab-logo.base64.js"
     };
     const DIRECT_PX_TO_MM = 210 / 794;
     const DIRECT_TEXT_LINE_RATIO = 1.5;
@@ -2132,6 +2129,9 @@
         subtitleSize: 9.75,
         logoWidth: 22,
         logoHeight: 16.7,
+        logoImageSize: 32,
+        logoImageTopInset: 8,
+        logoImageRightInset: 5.5,
         paddingBottom: 2,
         marginBottom: 3,
         lineWidth: 0.45
@@ -2241,7 +2241,7 @@
       if (!directHeaderLogoScriptPromise) {
         directHeaderLogoScriptPromise = new Promise((resolve, reject) => {
           const script = document.createElement("script");
-          script.src = DIRECT_HEADER_LOGO.base64ScriptUrl;
+          script.src = HEADER_LOGO.base64ScriptUrl;
           script.async = true;
           script.onload = () => resolve();
           script.onerror = () => reject(new Error("빠른 직접 출력용 학원 로고 파일을 불러오지 못했습니다."));
@@ -2264,7 +2264,7 @@
           }
 
           try {
-            const response = await fetch(DIRECT_HEADER_LOGO.url);
+            const response = await fetch(HEADER_LOGO.url);
             if (!response.ok) {
               return "";
             }
@@ -2768,13 +2768,15 @@
       pdf.setTextColor(...DIRECT_LAYOUT.colors.muted);
       pdf.text(fitDirectHeaderLine(pdf, plan.subtitle || "", textWidth), x, y + 15.2);
       if (logo) {
+        // Fit the visible artwork into the header while preserving the square PNG.
+        const { logoImageSize, logoImageTopInset, logoImageRightInset } = DIRECT_LAYOUT.header;
         pdf.addImage(
           logo,
           "PNG",
-          DIRECT_LAYOUT.page.width - DIRECT_LAYOUT.page.marginX - DIRECT_LAYOUT.header.logoWidth,
-          y,
-          DIRECT_LAYOUT.header.logoWidth,
-          DIRECT_LAYOUT.header.logoHeight,
+          DIRECT_LAYOUT.page.width - x - logoImageSize + logoImageRightInset,
+          y - logoImageTopInset,
+          logoImageSize,
+          logoImageSize,
           undefined,
           "FAST"
         );

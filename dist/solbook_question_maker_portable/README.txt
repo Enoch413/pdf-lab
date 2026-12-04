@@ -8,7 +8,7 @@
 - 쏠북용 문제제작 HTML
 - PDF 출력/ZIP 생성용 jsPDF, html2canvas, JSZip
 - NotoSansKR 폰트
-- 코드 영어 연구소 헤더 로고
+- 디알 영어 연구소 헤더 로고
 
 주의
 - JSON 파일은 웹에서 직접 선택해서 불러오면 됩니다.
